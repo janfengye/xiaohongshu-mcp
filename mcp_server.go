@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"runtime/debug"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/sirupsen/logrus"
 )
@@ -17,25 +18,29 @@ func boolPtr(b bool) *bool { return &b }
 
 // PublishContentArgs 发布内容的参数
 type PublishContentArgs struct {
-	Title      string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
-	Content    string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
-	Images     []string `json:"images" jsonschema:"图片路径列表（至少需要1张图片）。支持两种方式：1. HTTP/HTTPS图片链接（自动下载）；2. 本地图片绝对路径（推荐，如:/Users/user/image.jpg）"`
-	Tags       []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
-	ScheduleAt string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
-	IsOriginal bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
-	Visibility string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
-	Products   []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
+	Title         string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
+	Content       string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
+	Images        []string `json:"images" jsonschema:"图片路径列表（至少需要1张图片）。支持两种方式：1. HTTP/HTTPS图片链接（自动下载）；2. 本地图片绝对路径（推荐，如:/Users/user/image.jpg）"`
+	Tags          []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
+	AtUsers       []string `json:"at_users,omitempty" jsonschema:"需要@的用户列表（可选），如 [小明, 小红|0123456789abcdef01234567, 0123456789abcdef01234567]。支持 昵称、昵称|user_id、user_id 三种写法（纯 id 会当查询词搜索并取第一个候选，插入后校验 userId）。找不到同名用户时退化为纯文本 @昵称，不会阻断发布"`
+	ScheduleAt    string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
+	IsOriginal    bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
+	IsAIGenerated bool     `json:"is_ai_generated,omitempty" jsonschema:"是否声明内容含AI合成（可选），true为勾选「笔记含AI合成内容」，false或不填则不声明"`
+	Visibility    string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
+	Products      []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
 }
 
 // PublishVideoArgs 发布视频的参数（仅支持本地单个视频文件）
 type PublishVideoArgs struct {
-	Title      string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
-	Content    string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
-	Video      string   `json:"video" jsonschema:"本地视频绝对路径（仅支持单个视频文件，如:/Users/user/video.mp4）"`
-	Tags       []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
-	ScheduleAt string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
-	Visibility string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
-	Products   []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
+	Title         string   `json:"title" jsonschema:"内容标题（小红书限制：最多20个中文字或英文单词）"`
+	Content       string   `json:"content" jsonschema:"正文内容，不包含以#开头的标签内容，所有话题标签都用tags参数来生成和提供即可"`
+	Video         string   `json:"video" jsonschema:"本地视频绝对路径（仅支持单个视频文件，如:/Users/user/video.mp4）"`
+	Tags          []string `json:"tags,omitempty" jsonschema:"话题标签列表（可选参数），如 [美食, 旅行, 生活]"`
+	ScheduleAt    string   `json:"schedule_at,omitempty" jsonschema:"定时发布时间（可选），ISO8601格式如 2024-01-20T10:30:00+08:00，支持1小时至14天内。不填则立即发布"`
+	IsOriginal    bool     `json:"is_original,omitempty" jsonschema:"是否声明原创（可选），true为声明原创，false或不填则不声明"`
+	IsAIGenerated bool     `json:"is_ai_generated,omitempty" jsonschema:"是否声明内容含AI合成（可选），true为勾选「笔记含AI合成内容」，false或不填则不声明"`
+	Visibility    string   `json:"visibility,omitempty" jsonschema:"可见范围（可选），支持: 公开可见(默认)、仅自己可见、仅互关好友可见。不填则默认公开可见"`
+	Products      []string `json:"products,omitempty" jsonschema:"商品关键词列表（可选），用于绑定带货商品。填写商品名称或商品ID，系统会自动搜索并选择第一个匹配结果。需账号已开通商品功能。示例: [面膜, 防晒霜SPF50]"`
 }
 
 // SearchFeedsArgs 搜索内容的参数
@@ -68,6 +73,12 @@ type FeedDetailArgs struct {
 type UserProfileArgs struct {
 	UserID    string `json:"user_id" jsonschema:"小红书用户ID，从Feed列表获取"`
 	XsecToken string `json:"xsec_token" jsonschema:"访问令牌，从Feed列表的xsecToken字段获取"`
+	Tab       string `json:"tab,omitempty" jsonschema:"主页 tab: note(笔记,默认)|fav(收藏)|liked(点赞)。收藏和点赞可能被对方设为不公开"`
+}
+
+// MyProfileArgs 我的主页参数
+type MyProfileArgs struct {
+	Tab string `json:"tab,omitempty" jsonschema:"主页 tab: note(笔记,默认)|fav(收藏)|liked(点赞)"`
 }
 
 // PostCommentArgs 发表评论的参数
@@ -98,6 +109,34 @@ type FavoriteFeedArgs struct {
 	FeedID     string `json:"feed_id" jsonschema:"小红书笔记ID，从Feed列表获取"`
 	XsecToken  string `json:"xsec_token" jsonschema:"访问令牌，从Feed列表的xsecToken字段获取"`
 	Unfavorite bool   `json:"unfavorite,omitempty" jsonschema:"是否取消收藏，true为取消收藏，false或未设置则为收藏"`
+}
+
+// ListNotificationsArgs 通知列表参数
+type ListNotificationsArgs struct {
+	Tab   string `json:"tab,omitempty" jsonschema:"通知分区: mentions(评论和@,默认)|likes(赞和收藏)|connections(新增关注)"`
+	Limit int    `json:"limit,omitempty" jsonschema:"返回条数上限，默认20"`
+}
+
+// CreatorStatsArgs 创作者数据参数
+type CreatorStatsArgs struct {
+	Days int `json:"days,omitempty" jsonschema:"统计周期: 7(默认) 或 30 天"`
+}
+
+// NoteStatsArgs 单篇笔记数据参数
+type NoteStatsArgs struct {
+	NoteID string `json:"note_id" jsonschema:"笔记ID，可从 get_creator_stats 的 notes[].note_id 或 get_my_profile 获取"`
+}
+
+// LikeNotificationArgs 通知点赞参数
+type LikeNotificationArgs struct {
+	CommentID string `json:"comment_id" jsonschema:"目标评论ID，从 list_notifications 的 comment_id 字段获取"`
+	Unlike    bool   `json:"unlike,omitempty" jsonschema:"是否取消点赞，true为取消点赞，false或未设置则为点赞"`
+}
+
+// ReplyNotificationArgs 通知回复参数
+type ReplyNotificationArgs struct {
+	CommentID string `json:"comment_id" jsonschema:"目标评论ID，从 list_notifications 的 comment_id 字段获取"`
+	Content   string `json:"content" jsonschema:"回复内容"`
 }
 
 // InitMCPServer 初始化 MCP Server
@@ -202,10 +241,19 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 	)
 
 	// 工具 4: 发布内容
+	publishContentSchema, err := jsonschema.For[PublishContentArgs](nil)
+	if err != nil {
+		panic(fmt.Sprintf("publish_content 参数 schema 生成失败: %v", err))
+	}
+	imagesSchema := publishContentSchema.Properties["images"]
+	imagesSchema.Type = "array"
+	imagesSchema.Types = nil
+	imagesSchema.MinItems = jsonschema.Ptr(1)
 	mcp.AddTool(server,
 		&mcp.Tool{
 			Name:        "publish_content",
 			Description: "发布小红书图文内容",
+			InputSchema: publishContentSchema,
 			Annotations: &mcp.ToolAnnotations{
 				Title:           "Publish Content",
 				DestructiveHint: boolPtr(true),
@@ -214,14 +262,16 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 		withPanicRecovery("publish_content", func(ctx context.Context, req *mcp.CallToolRequest, args PublishContentArgs) (*mcp.CallToolResult, any, error) {
 			// 转换参数格式到现有的 handler
 			argsMap := map[string]interface{}{
-				"title":       args.Title,
-				"content":     args.Content,
-				"images":      convertStringsToInterfaces(args.Images),
-				"tags":        convertStringsToInterfaces(args.Tags),
-				"schedule_at": args.ScheduleAt,
-				"is_original": args.IsOriginal,
-				"visibility":  args.Visibility,
-				"products":    convertStringsToInterfaces(args.Products),
+				"title":           args.Title,
+				"content":         args.Content,
+				"images":          convertStringsToInterfaces(args.Images),
+				"tags":            convertStringsToInterfaces(args.Tags),
+				"at_users":        convertStringsToInterfaces(args.AtUsers),
+				"schedule_at":     args.ScheduleAt,
+				"is_original":     args.IsOriginal,
+				"is_ai_generated": args.IsAIGenerated,
+				"visibility":      args.Visibility,
+				"products":        convertStringsToInterfaces(args.Products),
 			}
 			result := appServer.handlePublishContent(ctx, argsMap)
 			return convertToMCPResult(result), nil, nil
@@ -264,7 +314,7 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 	mcp.AddTool(server,
 		&mcp.Tool{
 			Name:        "get_feed_detail",
-			Description: "获取小红书笔记详情，返回笔记内容、图片、作者信息、互动数据（点赞/收藏/分享数）及评论列表。默认返回前10条一级评论，如需更多评论请设置load_all_comments=true",
+			Description: "获取小红书笔记详情，返回笔记内容、图片、作者信息、互动数据（点赞/收藏/分享数）及评论列表。视频笔记额外返回 video 字段，含各编码档位的视频直链与字幕地址（均带签名、有时效）。默认返回前10条一级评论，如需更多评论请设置load_all_comments=true",
 			Annotations: &mcp.ToolAnnotations{
 				Title:        "Get Feed Detail",
 				ReadOnlyHint: true,
@@ -309,7 +359,7 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 	mcp.AddTool(server,
 		&mcp.Tool{
 			Name:        "user_profile",
-			Description: "获取指定的小红书用户主页，返回用户基本信息，关注、粉丝、获赞量及其笔记内容",
+			Description: "获取指定的小红书用户主页，返回用户基本信息，关注、粉丝、获赞量，以及指定 tab 下的内容。tab 可选 note(笔记,默认)、fav(收藏)、liked(点赞)，后两者可能被对方设为不公开",
 			Annotations: &mcp.ToolAnnotations{
 				Title:        "User Profile",
 				ReadOnlyHint: true,
@@ -319,6 +369,7 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 			argsMap := map[string]interface{}{
 				"user_id":    args.UserID,
 				"xsec_token": args.XsecToken,
+				"tab":        args.Tab,
 			}
 			result := appServer.handleUserProfile(ctx, argsMap)
 			return convertToMCPResult(result), nil, nil
@@ -356,7 +407,7 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 				DestructiveHint: boolPtr(true),
 			},
 		},
-		func(ctx context.Context, req *mcp.CallToolRequest, args ReplyCommentArgs) (*mcp.CallToolResult, any, error) {
+		withPanicRecovery("reply_comment_in_feed", func(ctx context.Context, req *mcp.CallToolRequest, args ReplyCommentArgs) (*mcp.CallToolResult, any, error) {
 			if args.CommentID == "" && args.UserID == "" {
 				return &mcp.CallToolResult{
 					IsError: true,
@@ -373,7 +424,7 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 			}
 			result := appServer.handleReplyComment(ctx, argsMap)
 			return convertToMCPResult(result), nil, nil
-		},
+		}),
 	)
 
 	// 工具 11: 发布视频（仅本地文件）
@@ -388,13 +439,15 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 		},
 		withPanicRecovery("publish_with_video", func(ctx context.Context, req *mcp.CallToolRequest, args PublishVideoArgs) (*mcp.CallToolResult, any, error) {
 			argsMap := map[string]interface{}{
-				"title":       args.Title,
-				"content":     args.Content,
-				"video":       args.Video,
-				"tags":        convertStringsToInterfaces(args.Tags),
-				"schedule_at": args.ScheduleAt,
-				"visibility":  args.Visibility,
-				"products":    convertStringsToInterfaces(args.Products),
+				"title":           args.Title,
+				"content":         args.Content,
+				"video":           args.Video,
+				"tags":            convertStringsToInterfaces(args.Tags),
+				"schedule_at":     args.ScheduleAt,
+				"is_original":     args.IsOriginal,
+				"is_ai_generated": args.IsAIGenerated,
+				"visibility":      args.Visibility,
+				"products":        convertStringsToInterfaces(args.Products),
 			}
 			result := appServer.handlePublishVideo(ctx, argsMap)
 			return convertToMCPResult(result), nil, nil
@@ -443,7 +496,119 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 		}),
 	)
 
-	logrus.Infof("Registered %d MCP tools", 13)
+	// 工具 14: 获取我的主页
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "get_my_profile",
+			Description: "获取当前登录用户的主页，返回用户基本信息，关注、粉丝、获赞量，以及指定 tab 下的内容。tab 可选 note(自己发的笔记,默认)、fav(自己收藏的)、liked(自己点赞的)",
+			Annotations: &mcp.ToolAnnotations{
+				Title:        "Get My Profile",
+				ReadOnlyHint: true,
+			},
+		},
+		withPanicRecovery("get_my_profile", func(ctx context.Context, req *mcp.CallToolRequest, args MyProfileArgs) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleGetMyProfile(ctx, args.Tab)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	// 工具 15: 通知未读数
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "get_unread_count",
+			Description: "获取通知未读数，返回「评论和@」「赞和收藏」「新增关注」三个分区各自的未读条数。不会清除未读标记。查看具体内容用 list_notifications。",
+			Annotations: &mcp.ToolAnnotations{
+				Title:        "Get Unread Count",
+				ReadOnlyHint: true,
+			},
+		},
+		withPanicRecovery("get_unread_count", func(ctx context.Context, req *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleGetUnreadCount(ctx)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	// 工具 16: 通知列表
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "list_notifications",
+			Description: "获取通知列表。返回评论内容、评论者、以及对应笔记的 feed_id 和 xsec_token（可用于 get_feed_detail 读原帖）。已删除或不可见的条目会被过滤，过滤数量见 filtered 字段。注意：会清除该分区的未读标记，只需要未读数时用 get_unread_count。",
+			Annotations: &mcp.ToolAnnotations{
+				Title:        "List Notifications",
+				ReadOnlyHint: true,
+			},
+		},
+		withPanicRecovery("list_notifications", func(ctx context.Context, req *mcp.CallToolRequest, args ListNotificationsArgs) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleListNotifications(ctx, args.Tab, args.Limit)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	// 工具 17: 回复通知里的评论
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "reply_notification",
+			Description: "回复「评论和@」里的一条评论。comment_id 从 list_notifications 获取。适合处理收到的评论，无需先定位笔记。",
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Reply Notification",
+				DestructiveHint: boolPtr(true),
+			},
+		},
+		withPanicRecovery("reply_notification", func(ctx context.Context, req *mcp.CallToolRequest, args ReplyNotificationArgs) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleReplyNotification(ctx, args.CommentID, args.Content)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	// 工具 18: 给通知里的评论点赞
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "like_notification",
+			Description: "给「评论和@」里的一条评论点赞或取消点赞。comment_id 从 list_notifications 获取（其 liked 字段是当前状态）。已是目标状态时跳过。",
+			Annotations: &mcp.ToolAnnotations{
+				Title:           "Like Notification",
+				DestructiveHint: boolPtr(true),
+			},
+		},
+		withPanicRecovery("like_notification", func(ctx context.Context, req *mcp.CallToolRequest, args LikeNotificationArgs) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleLikeNotification(ctx, args.CommentID, args.Unlike)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	// 工具 19: 创作者数据看板
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "get_creator_stats",
+			Description: "获取当前账号在创作者中心「数据看板」的数据：近 7 或 30 天的账号概览（曝光、观看、封面点击率、互动、主页访客、涨粉）及环比和逐日趋势、观众来源占比、近 30 天发布笔记的逐篇数据（第一页最多 10 篇）、粉丝增减与活跃粉丝。会依次打开 3 个创作者中心页面，耗时较长，不宜频繁调用。",
+			Annotations: &mcp.ToolAnnotations{
+				Title:        "Get Creator Stats",
+				ReadOnlyHint: true,
+			},
+		},
+		withPanicRecovery("get_creator_stats", func(ctx context.Context, req *mcp.CallToolRequest, args CreatorStatsArgs) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleGetCreatorStats(ctx, args.Days)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	// 工具 20: 单篇笔记数据
+	mcp.AddTool(server,
+		&mcp.Tool{
+			Name:        "get_note_stats",
+			Description: "获取自己某篇笔记在创作者中心的数据详情：曝光、观看、封面点击率、平均观看时长、完播率、2 秒退出率、互动，各项的粉丝占比，与同类笔记的对比，按天/按小时趋势，观看来源和观众画像。曝光、封面点击率和涨粉中的 -1 表示该指标不可用，对应看板的「-」。同类对比、观看来源和观众画像以平台各项实际返回为准。",
+			Annotations: &mcp.ToolAnnotations{
+				Title:        "Get Note Stats",
+				ReadOnlyHint: true,
+			},
+		},
+		withPanicRecovery("get_note_stats", func(ctx context.Context, req *mcp.CallToolRequest, args NoteStatsArgs) (*mcp.CallToolResult, any, error) {
+			result := appServer.handleGetNoteStats(ctx, args.NoteID)
+			return convertToMCPResult(result), nil, nil
+		}),
+	)
+
+	logrus.Infof("Registered %d MCP tools", 20)
 }
 
 // convertToMCPResult 将自定义的 MCPToolResult 转换为官方 SDK 的格式

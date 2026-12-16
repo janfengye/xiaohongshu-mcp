@@ -34,11 +34,22 @@ go.work.sum
 # .vscode/
 .claude/
 
+# macOS
+.DS_Store
+
 # Build artifacts
 xiaohongshu-mcp
+bin/
 
 # Test scripts
 test_*.sh
 
 # Cookies files (contain sensitive login information)
 cookies.json
+docker/data/
+docker/images/
+docker/docker-compose.override.yml
+
+# 本地分析/调试产物，不进仓库
+debug/
+.worktrees/
